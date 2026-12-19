@@ -33,19 +33,17 @@ public protocol DeviceSource: Sendable {
     func items(onDevice device: String, at path: String) async throws -> [DeviceItem]
     /// The bytes of one item.
     func data(onDevice device: String, at path: String) async throws -> Data
-    /// One item copied to a local temporary file the CALLER deletes — so a
+    /// One item copied to `local`, a file the CALLER owns and deletes — so a
     /// large video is served in chunks from disk instead of being held in
-    /// memory whole (SDK 2 pull reads).
-    func download(onDevice device: String, at path: String) async throws -> URL
+    /// memory whole (SDK 2 pull reads). The caller watches the file grow to
+    /// report progress; cancelling the task stops the copy.
+    func download(onDevice device: String, at path: String, to local: URL) async throws
 }
 
 public extension DeviceSource {
-    /// Sources without a native download spill `data` to a temporary file.
-    func download(onDevice device: String, at path: String) async throws -> URL {
-        let local = FileManager.default.temporaryDirectory
-            .appendingPathComponent("afc-\(UUID().uuidString)")
+    /// Sources without a native download spill `data` to the file.
+    func download(onDevice device: String, at path: String, to local: URL) async throws {
         try await data(onDevice: device, at: path).write(to: local)
-        return local
     }
 }
 
