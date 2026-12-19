@@ -37,13 +37,16 @@ public final class AFCSource: DeviceSource, @unchecked Sendable {
     }
 
     /// One tool invocation. AFC operations are short (a listing ~0.2 s); a
-    /// tool that hangs is killed rather than wedging the panel.
+    /// tool that hangs is killed rather than wedging the panel, and so is one
+    /// whose task is cancelled (the host's `cancel`), which then throws
+    /// `CancellationError`.
     static func run(
         _ toolName: String, _ arguments: [String], timeout: TimeInterval = 60
     ) async throws -> (output: Data, errorText: String) {
         guard let path = tool(toolName) else {
             throw AFCError.toolMissing(toolName)
         }
+        try Task.checkCancellation()
         let process = Process()
         process.executableURL = URL(filePath: path)
         process.arguments = arguments
@@ -52,15 +55,21 @@ public final class AFCSource: DeviceSource, @unchecked Sendable {
         process.standardOutput = out
         process.standardError = err
         try process.run()
-        let watchdog = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        let running = RunningTool(process)
+        let watchdog = DispatchWorkItem { running.stop() }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: watchdog)
-        // Drain concurrently with the run — a pipe filling up would deadlock.
-        async let outData = out.fileHandleForReading.readToEndAsync()
-        async let errData = err.fileHandleForReading.readToEndAsync()
-        let output = await outData
-        let errorText = String(data: await errData, encoding: .utf8) ?? ""
+        defer { watchdog.cancel() }
+        let (output, errorText) = await withTaskCancellationHandler {
+            // Drain concurrently with the run — a pipe filling up would deadlock.
+            async let outData = out.fileHandleForReading.readToEndAsync()
+            async let errData = err.fileHandleForReading.readToEndAsync()
+            let output = await outData
+            return (output, String(data: await errData, encoding: .utf8) ?? "")
+        } onCancel: {
+            running.stop()
+        }
         process.waitUntilExit()
-        watchdog.cancel()
+        try Task.checkCancellation()
         guard process.terminationStatus == 0 else {
             throw AFCError.failed(errorText.isEmpty
                 ? "\(toolName) failed (\(process.terminationStatus))" : errorText)
@@ -100,26 +109,20 @@ public final class AFCSource: DeviceSource, @unchecked Sendable {
     }
 
     public func data(onDevice device: String, at path: String) async throws -> Data {
-        let local = try await download(onDevice: device, at: path)
+        let local = FileManager.default.temporaryDirectory
+            .appendingPathComponent("afc-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: local) }
+        try await download(onDevice: device, at: path, to: local)
         return try Data(contentsOf: local)
     }
 
-    /// `afcclient get` straight to a temporary file, which the caller serves
-    /// from and deletes — the bytes never sit in memory whole.
-    public func download(onDevice device: String, at path: String) async throws -> URL {
+    /// `afcclient get` straight to `local`, which the caller serves from and
+    /// deletes — the bytes never sit in memory whole.
+    public func download(onDevice device: String, at path: String, to local: URL) async throws {
         let udid = try await udid(for: device)
-        let local = FileManager.default.temporaryDirectory
-            .appendingPathComponent("afc-\(UUID().uuidString)")
-        do {
-            _ = try await Self.run(
-                "afcclient", ["-u", udid, "--", "get", Self.remote(path), local.path],
-                timeout: 600)
-        } catch {
-            try? FileManager.default.removeItem(at: local)
-            throw error
-        }
-        return local
+        _ = try await Self.run(
+            "afcclient", ["-u", udid, "--", "get", Self.remote(path), local.path],
+            timeout: 600)
     }
 
     // MARK: - Helpers
@@ -193,6 +196,20 @@ public enum AFCListing {
         formatter.dateFormat = "dd MMM yyyy HH:mm:ss"
         return formatter
     }()
+}
+
+/// A launched tool the watchdog or a cancellation may stop from another
+/// thread. `terminate` is only legal on a running process.
+private final class RunningTool: @unchecked Sendable {
+    private let process: Process
+
+    init(_ process: Process) {
+        self.process = process
+    }
+
+    func stop() {
+        if process.isRunning { process.terminate() }
+    }
 }
 
 private extension FileHandle {
