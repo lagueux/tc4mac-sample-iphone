@@ -1,0 +1,9 @@
+# Orca workspace configuration for lagueux/tc4mac-sample-iphone
+#
+# SwiftPM resolves tc4mac-plugin-sdk from the committed Package.resolved on
+# demand during `swift build` / `swift test` (which require neither Homebrew
+# nor attached hardware). Packaging `iPhone.tcplugin` with `./make-plugin.sh`
+# uses `libimobiledevice` installed on the build Mac (`brew install libimobiledevice`).
+# No environment secrets are required (optional bundle signing uses macOS
+# Keychain via SIGN_IDENTITY).
+setupAgentStartupPolicy: wait-for-setup
