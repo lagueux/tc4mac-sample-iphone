@@ -1,7 +1,7 @@
 .DS_Store
 /.build
 /Packages
-iPhone.tcplugin/
+iPhone.tc4mplugin/
 
 # Secrets — never commit keys or credentials
 .env

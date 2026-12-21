@@ -16,7 +16,7 @@ SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./make-plugin.sh
 `make-plugin.sh` copies the three libimobiledevice tools the plugin runs
 (`afcclient`, `idevice_id`, `ideviceinfo`) and every library they load into the
 bundle, rewires them to find each other there, and signs every piece — so the
-finished `iPhone.tcplugin` runs on a Mac **without Homebrew**. Their licences
+finished `iPhone.tc4mplugin` runs on a Mac **without Homebrew**. Their licences
 travel in `Contents/Resources/ThirdPartyLicenses` (LGPL-2.1 for
 libimobiledevice and its companions, Apache-2.0 for OpenSSL; unmodified
 upstream builds, source at libimobiledevice.org and openssl.org).
