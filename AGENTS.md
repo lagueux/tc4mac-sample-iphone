@@ -4,14 +4,14 @@
 
 `tc4mac-sample-iphone` is the public, MIT-licensed **file system plugin** sample (`FileSystemPlugin`, WFX equivalent) for [tc4mac](https://tc4mac.com). It exposes a connected iPhone or iPad over USB as a read-only browsable VFS location (`iphone` scheme, plugin id `com.tc4mac.sample.iphone`) using Apple File Conduit (AFC) via `libimobiledevice` subprocesses (`afcclient`, `idevice_id`, `ideviceinfo`).
 
-- **Platform & Toolchain:** Swift 6.2 tools (`// swift-tools-version: 6.2`), macOS 15+ (`.macOS(.v15)`), single SPM dependency on `lagueux/tc4mac-plugin-sdk` (`from: "3.0.0"`, pinned in `Package.resolved`). Bundling `iPhone.tcplugin` via `./make-plugin.sh` requires `brew install libimobiledevice` on the build Mac; `swift build` and `swift test` run without Homebrew or attached hardware.
+- **Platform & Toolchain:** Swift 6.2 tools (`// swift-tools-version: 6.2`), macOS 15+ (`.macOS(.v15)`), single SPM dependency on `lagueux/tc4mac-plugin-sdk` (`from: "3.0.0"`, pinned in `Package.resolved`). Bundling `iPhone.tc4mplugin` via `./make-plugin.sh` requires `brew install libimobiledevice` on the build Mac; `swift build` and `swift test` run without Homebrew or attached hardware.
 - **Repository Layout:**
   - `Sources/IPhoneKit/DeviceTree.swift` — pure namespace and path mapping rules, testable without hardware.
   - `Sources/IPhoneKit/AFCSource.swift` — AFC subprocess transport (looks for bundled tools beside the plugin executable first, then Homebrew during development; kills subprocesses on task cancellation).
   - `Sources/IPhoneKit/IPhoneFileSystem.swift` — read-only `FileSystemPlugin` serving SDK 2 chunked pull reads from temporary on-disk downloads, reporting progress via `services.progress` (emitting keep-alive frames only when negotiated) and cleaning up on cancellation.
   - `Sources/IPhonePlugin/main.swift` — thin executable launching `await IPhonePlugin.server().run()` via `PluginServer`.
   - `Tests/IPhoneKitTests/` — Swift Testing suites (`DevicePathTests`, `AFCListingTests`, `IPhoneFileSystemTests`, `PluginServerWireTests`, `Fixtures`) exercising path rules, AFC parsing, keep-alive, and cancellation over real pipes without hardware.
-  - `make-plugin.sh`, `plugin.entitlements`, `tcplugin.icns` — builds a self-contained `iPhone.tcplugin` bundle that embeds `afcclient`, `idevice_id`, `ideviceinfo`, their transitive non-system `.dylib` closure in `Contents/Frameworks/`, and upstream licences in `Contents/Resources/ThirdPartyLicenses/`.
+  - `make-plugin.sh`, `plugin.entitlements`, `tc4mplugin.icns` — builds a self-contained `iPhone.tc4mplugin` bundle that embeds `afcclient`, `idevice_id`, `ideviceinfo`, their transitive non-system `.dylib` closure in `Contents/Frameworks/`, and upstream licences in `Contents/Resources/ThirdPartyLicenses/`.
 - **CI:** No `.github/workflows/` are configured in this repository; run `swift test` locally before pushing.
 
 ## Project Links
@@ -26,8 +26,8 @@
 | Build (debug) | `swift build` |
 | Run full test suite (preflight before push) | `swift test` |
 | Install build-Mac packaging prerequisite | `brew install libimobiledevice` |
-| Build self-contained release `.tcplugin` bundle | `./make-plugin.sh` |
-| Build debug `.tcplugin` bundle | `./make-plugin.sh debug` |
+| Build self-contained release `.tc4mplugin` bundle | `./make-plugin.sh` |
+| Build debug `.tc4mplugin` bundle | `./make-plugin.sh debug` |
 | Build and Developer-ID-sign bundle | `SIGN_IDENTITY="Developer ID Application: …" ./make-plugin.sh` |
 
 ## Hard Invariants
@@ -40,4 +40,4 @@
 - **Read-only contract via `PluginServer`:** adopt only `FileSystemPlugin` (no write protocols) so capabilities stay accurately read-only, and keep `PluginServer` owning framing, handshake, dispatch, keep-alives, and cancellation.
 - **Bounded memory and clean cancellation:** stream reads in chunks from temporary on-disk downloads rather than buffering whole files in memory; report progress through `services.progress` during long `openRead` downloads; kill `afcclient` subprocesses and delete temporary files when a request is cancelled or aborted.
 - **Hardware-free testability:** keep `swift test` deterministic and runnable with no connected iPhone/iPad and no Homebrew installation.
-- **Self-contained, properly signed bundle:** `make-plugin.sh` must bundle `afcclient`, `idevice_id`, `ideviceinfo` and their transitive non-system dylibs, rewire paths with `install_name_tool`, include `Contents/Resources/ThirdPartyLicenses/`, sign nested binaries inside-out, and apply `plugin.entitlements` (`com.apple.security.device.camera`) when `SIGN_IDENTITY` is set. Keep `Contents/Resources/manifest.json` aligned with `IPhonePlugin.server()`, and never commit `iPhone.tcplugin/`.
+- **Self-contained, properly signed bundle:** `make-plugin.sh` must bundle `afcclient`, `idevice_id`, `ideviceinfo` and their transitive non-system dylibs, rewire paths with `install_name_tool`, include `Contents/Resources/ThirdPartyLicenses/`, sign nested binaries inside-out, and apply `plugin.entitlements` (`com.apple.security.device.camera`) when `SIGN_IDENTITY` is set. Keep `Contents/Resources/manifest.json` aligned with `IPhonePlugin.server()`, and never commit `iPhone.tc4mplugin/`.

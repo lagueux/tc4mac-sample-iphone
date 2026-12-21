@@ -4,6 +4,11 @@
 
 Built against tc4mac-plugin-sdk 3.0.0 (`from: "3.0.0"`).
 
+- Renamed the built plugin bundle from `iPhone.tcplugin` to
+  `iPhone.tc4mplugin` (and bundled icon from `tcplugin.icns` to
+  `tc4mplugin.icns`) to match tc4mac's `.tc4mplugin` extension cutover;
+  bundled `libimobiledevice` tools, libraries, third-party licenses, and
+  signing are preserved unchanged.
 - The hand-written frame loop, `hello` reply and dispatch in `main.swift`
   are gone. The plugin is now `IPhoneFileSystem`, a `FileSystemPlugin`
   served by the SDK's `PluginServer`.
